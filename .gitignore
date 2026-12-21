@@ -5,3 +5,6 @@ dem/
 *.7z
 __pycache__/
 *.pyc
+# The fill layer is committed; see README.md.
+!data/moi2016/*.tif
+!data/moi2016/*.tfw
