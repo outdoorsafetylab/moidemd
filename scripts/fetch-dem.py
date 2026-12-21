@@ -71,6 +71,17 @@ ARCHIVES = [
 
 KEEP = (".tif", ".tfw")
 
+# The fill layer: the 2016 edition, cut to the one inland block that every
+# edition since 2018 leaves out. It is committed under data/moi2016/ rather
+# than fetched, because the cut is made with GDAL and this step has none;
+# scripts/cut-moi2016.sh reproduces it from the pinned archive. Checked here
+# all the same, so the image cannot pick up an edited copy. See README.md.
+FILL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "data", "moi2016")
+FILL = {
+    "moi2016_cut.tif": "2eaf29c3213e2887aa897ae08b4a062fb5670d9dc07fb6aa82d2980828d66ac9",
+    "moi2016_cut.tfw": "d73180432424489ba6720e62120ebeae4e9bc565c8a18aa91e4e8eaece7004d2",
+}
+
 
 class ChecksumError(Exception):
     pass
@@ -261,7 +272,26 @@ def check_urls(attempts=DEFAULT_ATTEMPTS, pause=default_pause):
             % (len(bad), len(ARCHIVES), ", ".join(n for n, _ in bad)))
 
 
+def check_fill(directory=None, digests=None):
+    """Verify the committed fill layer against its recorded SHA-256."""
+    directory = FILL_DIR if directory is None else directory
+    digests = FILL if digests is None else digests
+    present = sorted(f for f in os.listdir(directory) if f.lower().endswith(KEEP))
+    if present != sorted(digests):
+        raise ChecksumError(
+            "%s holds %s, expected %s; see README.md"
+            % (directory, ", ".join(present) or "nothing", ", ".join(sorted(digests))))
+    for name, want in sorted(digests.items()):
+        got = sha256(os.path.join(directory, name))
+        if got != want:
+            raise ChecksumError(
+                "%s: SHA-256 mismatch\n    recorded %s\n    got      %s\n"
+                "  The fill layer is not the reviewed cut; see README.md." % (name, want, got))
+        print("  %s (sha256 ok)" % name)
+
+
 def main(root):
+    check_fill()
     check_urls()
     cache = os.path.join(root, ".archives")
     os.makedirs(cache, exist_ok=True)

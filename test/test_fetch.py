@@ -313,6 +313,32 @@ def main():
     finally:
         m.TGOS, m.ARCHIVES = saved_tgos, saved_archives
 
+    # The committed fill layer passes as is, and an edited copy does not.
+    try:
+        quiet(m.check_fill)
+        check("committed fill layer matches its digests", True)
+    except m.ChecksumError as e:
+        check("committed fill layer matches its digests", False, str(e))
+    fill = tempfile.mkdtemp(prefix="fetch-test-fill-")
+    for name in m.FILL:
+        with open(os.path.join(m.FILL_DIR, name), "rb") as src:
+            data = src.read()
+        with open(os.path.join(fill, name), "wb") as dst:
+            dst.write(data)
+    with open(os.path.join(fill, "moi2016_cut.tfw"), "ab") as f:
+        f.write(b"0\n")
+    try:
+        quiet(m.check_fill, fill)
+        check("edited fill layer is refused", False, "check_fill() did not raise")
+    except m.ChecksumError:
+        check("edited fill layer is refused", True)
+    os.remove(os.path.join(fill, "moi2016_cut.tfw"))
+    try:
+        quiet(m.check_fill, fill)
+        check("missing fill file is refused", False, "check_fill() did not raise")
+    except m.ChecksumError:
+        check("missing fill file is refused", True)
+
     httpd.shutdown()
     print()
     if failures:
